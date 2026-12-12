@@ -48,6 +48,13 @@ TWO_GUESTS = re.compile(
     r"(?:one more|another|an extra|an additional)\s+(?:guest|adult|person)\s+"
     r"(?:is joining|will (?:be staying|join|stay)))\b"
 )
+ADDED_TRAVEL_COMPANION = re.compile(
+    r"\b(?:booked|reserved) (?:it )?for (?:one|1|just me|myself)\b[^.!?]{0,40}"
+    r"\b(?:my|our) (?:partner|spouse|husband|wife|boyfriend|girlfriend|friend|sister|brother)\s+"
+    r"(?:got (?:the |those )?days off too|can (?:come|join)(?: (?:me|us))? too|"
+    r"is (?:coming with (?:me|us)|joining (?:me|us)))\b"
+)
+SEPARATE_ROOM = re.compile(r"\b(?:separate room|(?:their|his|her) own room|staying (?:elsewhere|separately))\b")
 
 
 def floor_references(text):
@@ -88,7 +95,10 @@ def room_rank(booking, room, other_bookings):
     comment = re.sub(r"[-–—](?=floors?\b)", " ", comment)
 
     penalty = 0
-    if TWO_GUESTS.search(comment) and actual < CAPACITY["double"]:
+    sharing = TWO_GUESTS.search(comment) or (
+        ADDED_TRAVEL_COMPANION.search(comment) and not SEPARATE_ROOM.search(comment)
+    )
+    if sharing and actual < CAPACITY["double"]:
         return None
 
     larger = LARGER_ROOM_OR_BED.search(comment)

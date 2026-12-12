@@ -191,6 +191,19 @@ class HotelTest(unittest.TestCase):
                     "comment": "We need a larger room."}
         self.assertIsNone(room_rank(disabled, room(203, "double"), []))
 
+    def test_implicit_second_guest_requires_double_or_family(self):
+        comment = "Booked for one but my partner got the days off too, hope that's ok!"
+        booking = {"booking_id": "arrival", "room_type": "single", "comment": comment}
+        api = FakeAPI(
+            [room(301), room(303, "double"), room(305, "family")],
+            [event(1, "guest.arrived", booking_id="arrival")],
+            [booking],
+        )
+        Runner(api, logger=lambda _: None).tick()
+        self.assertEqual(api.posts, [("/assign", {"booking_id": "arrival", "room": 303})])
+        separate = booking | {"comment": comment + " They have their own room."}
+        self.assertIsNotNone(room_rank(separate, room(301), []))
+
     def test_restart_uses_last_complete_booking_report_during_outage(self):
         class FlakyReport(FakeAPI):
             report_out = False
